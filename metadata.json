@@ -1,0 +1,6 @@
+{
+  "name": "Chess Analyzer",
+  "description": "Offline chess game review app powered by a local Stockfish engine, PGN analysis, Room game history, and an animated 2D anime coach with voice narration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

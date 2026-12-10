@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Chess Analyzer</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_review">Review</string>
+    <string name="nav_analysis">Analysis</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+    <string name="upload_pgn">Upload PGN</string>
+    <string name="paste_pgn">Paste PGN</string>
+    <string name="empty_dashboard_title">Ready for Your First Review</string>
+    <string name="empty_dashboard_subtitle">Upload a single or multi-game PGN file from your device to unlock full Stockfish analysis, move classifications, and spoken coaching.</string>
+    <string name="total_games_analyzed">Games Analyzed</string>
+    <string name="average_accuracy">Avg Accuracy</string>
+    <string name="best_accuracy">Best Accuracy</string>
+    <string name="recent_games">Recent Games</string>
+    <string name="preset_fast">Fast Review</string>
+    <string name="preset_balanced">Balanced</string>
+    <string name="preset_deep">Deep Analysis</string>
+    <string name="flip_board">Flip Board</string>
+    <string name="auto_review">Auto Review</string>
+    <string name="game_summary">Game Summary</string>
+    <string name="export_pgn">Export PGN</string>
+    <string name="export_json">Export JSON</string>
+    <string name="clear_history">Clear Game History</string>
+    <string name="error_invalid_pgn">The selected file does not contain a valid PGN chess game.</string>
+    <string name="error_engine_unavailable">Local Stockfish engine could not initialize on this device.</string>
+</resources>
