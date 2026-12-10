@@ -33,10 +33,12 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
 
-      - name: Setup Gradle
+      - name: Setup Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.3.1
 
-      - name: Prepare debug keystore & env
+      - name: Prepare debug keystore, env & Gradle command
         run: |
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
@@ -51,13 +53,18 @@ jobs:
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
-          chmod +x gradlew
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+          else
+            echo "GRADLE_CMD=gradle" >> "$GITHUB_ENV"
+          fi
 
       - name: Run Unit Tests
-        run: ./gradlew :app:testDebugUnitTest --tests "com.example.ChessAnalyzerCoreTest" --tests "com.example.ExampleUnitTest" --no-daemon
+        run: $GRADLE_CMD :app:testDebugUnitTest --tests "com.example.ChessAnalyzerCoreTest" --tests "com.example.ExampleUnitTest" --no-daemon
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: $GRADLE_CMD :app:assembleDebug --no-daemon
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
@@ -78,7 +85,7 @@ jobs:
           fi
           if [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             export KEYSTORE_PATH="${KEYSTORE_PATH:-my-upload-key.jks}"
-            ./gradlew :app:assembleRelease --no-daemon
+            $GRADLE_CMD :app:assembleRelease --no-daemon
           else
             echo "Release signing secrets not configured; skipping release APK."
           fi
