@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.chess.coach.CoachExplanationGenerator
 import com.example.chess.engine.ChessEngineGateway
 import com.example.chess.engine.GameAnalyzerService
 import com.example.chess.engine.MoveClassifier
@@ -141,5 +142,33 @@ class ChessAnalyzerCoreTest {
         assertTrue(slightWhite > equal)
         assertTrue(winningBlack < equal)
         assertEquals(1.0, mateWhite, 0.001)
+    }
+
+    @Test
+    fun `coach spoken text expands SAN moves and evaluation shifts naturally`() {
+        val raw = "Wait—Knight to f3 (Nf3) drops the evaluation (+1.45 → -0.82 (-2.27)). " +
+            "Consider O-O or Nxc6+, or advancing e8=Q# instead."
+        val spoken = CoachExplanationGenerator.toSpokenText(raw)
+
+        assertFalse(spoken.contains("(Nf3)"))
+        assertFalse(spoken.contains("→"))
+        assertTrue(spoken.contains("evaluation shifting from plus 1.5 to minus 0.8"))
+        assertTrue(spoken.contains("castles kingside"))
+        assertTrue(spoken.contains("Knight takes c6, check"))
+        assertTrue(spoken.contains("e8 promoting to Queen, checkmate"))
+    }
+
+    @Test
+    fun `material advantage calculation handles equal and unbalanced positions`() {
+        val startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        val equal = ChessBoardHelper.computeMaterialAdvantage(startFen)
+        assertEquals(0, equal.whiteAdvantage)
+        assertEquals(0, equal.blackAdvantage)
+
+        // White up a rook (+5) and a pawn (+1) -> +6
+        val whiteUpFen = "4k3/8/8/8/8/8/4P3/4K2R w - - 0 1"
+        val adv = ChessBoardHelper.computeMaterialAdvantage(whiteUpFen)
+        assertEquals(6, adv.whiteAdvantage)
+        assertEquals(0, adv.blackAdvantage)
     }
 }

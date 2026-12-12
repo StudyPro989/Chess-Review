@@ -74,6 +74,14 @@ fun AdvancedAnalysisScreen(
     val settings by viewModel.userSettings.collectAsStateWithLifecycle()
     val boardUiState = viewModel.boardUiState()
 
+    val moveBadge = if (uiState.variationStack.isEmpty() && uiState.basePly > 0) {
+        val currentMove = uiState.game?.payload?.moves?.getOrNull(uiState.basePly - 1)
+        val destSquare = uiState.lastMoveSquares?.second
+        if (currentMove != null && destSquare != null) {
+            destSquare to currentMove.classification
+        } else null
+    } else null
+
     val arrows = if (uiState.showArrows) {
         uiState.liveLines.mapIndexedNotNull { index, line ->
             val uci = line.pvUci.firstOrNull() ?: return@mapIndexedNotNull null
@@ -170,6 +178,7 @@ fun AdvancedAnalysisScreen(
                             boardTheme = settings.boardTheme,
                             pieceTheme = settings.pieceTheme,
                             lastMoveSquares = uiState.lastMoveSquares,
+                            moveBadge = moveBadge,
                             arrows = arrows,
                             interactive = true,
                             onMoveAttempt = { from, to, promo ->
@@ -208,6 +217,7 @@ fun AdvancedAnalysisScreen(
                                 boardTheme = settings.boardTheme,
                                 pieceTheme = settings.pieceTheme,
                                 lastMoveSquares = uiState.lastMoveSquares,
+                                moveBadge = moveBadge,
                                 arrows = arrows,
                                 interactive = true,
                                 onMoveAttempt = { from, to, promo ->

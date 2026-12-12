@@ -131,4 +131,37 @@ object ChessBoardHelper {
             null
         }
     }
+
+    data class MaterialAdvantage(
+        val whiteAdvantage: Int = 0,
+        val blackAdvantage: Int = 0
+    )
+
+    fun computeMaterialAdvantage(fen: String): MaterialAdvantage {
+        return try {
+            val board = Board().apply { loadFromFen(fen) }
+            var whiteMat = 0
+            var blackMat = 0
+            for (sq in Square.entries) {
+                if (sq == Square.NONE) continue
+                val piece = board.getPiece(sq)
+                if (piece == Piece.NONE) continue
+                val pts = when (piece.pieceType) {
+                    PieceType.PAWN -> 1
+                    PieceType.KNIGHT, PieceType.BISHOP -> 3
+                    PieceType.ROOK -> 5
+                    PieceType.QUEEN -> 9
+                    PieceType.KING, PieceType.NONE -> 0
+                }
+                if (piece.pieceSide == Side.WHITE) whiteMat += pts else blackMat += pts
+            }
+            val diff = whiteMat - blackMat
+            MaterialAdvantage(
+                whiteAdvantage = if (diff > 0) diff else 0,
+                blackAdvantage = if (diff < 0) -diff else 0
+            )
+        } catch (_: Exception) {
+            MaterialAdvantage()
+        }
+    }
 }

@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.chess.model.BoardTheme
+import com.example.chess.model.MoveClassification
 import com.example.chess.model.PieceTheme
 import com.example.chess.pgn.BoardUiState
 import com.example.chess.pgn.ChessBoardHelper
@@ -57,6 +59,8 @@ import com.example.ui.theme.CyberLightSquare
 import com.example.ui.theme.ElectricPurple
 import com.example.ui.theme.EmeraldDarkSquare
 import com.example.ui.theme.EmeraldLightSquare
+import com.example.ui.theme.EvalBlack
+import com.example.ui.theme.EvalWhite
 import com.example.ui.theme.HighlightCheck
 import com.example.ui.theme.HighlightLastMove
 import com.example.ui.theme.HighlightLegalDot
@@ -68,6 +72,7 @@ import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.PieceType
 import com.github.bhlangonijr.chesslib.Side
 import com.github.bhlangonijr.chesslib.Square
+import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -85,6 +90,7 @@ fun InteractiveChessboard(
     boardTheme: BoardTheme,
     pieceTheme: PieceTheme,
     lastMoveSquares: Pair<Square, Square>? = null,
+    moveBadge: Pair<Square, MoveClassification>? = null,
     arrows: List<BoardArrow> = emptyList(),
     interactive: Boolean = true,
     onMoveAttempt: ((from: Square, to: Square, promotion: PieceType) -> Unit)? = null,
@@ -307,7 +313,18 @@ fun InteractiveChessboard(
                 drawEngineArrow(start = start, end = end, color = arrow.color, sqSize = sqSize)
             }
 
-            // 5. Draw Floating Dragged Piece
+            // 5. Draw Circular Classification Mark Badge near the moved piece
+            if (moveBadge != null && draggingSquare != moveBadge.first) {
+                drawMoveClassificationCircle(
+                    square = moveBadge.first,
+                    classification = moveBadge.second,
+                    sqSize = sqSize,
+                    isFlipped = isFlipped,
+                    measurer = textMeasurer
+                )
+            }
+
+            // 6. Draw Floating Dragged Piece
             val dragSq = draggingSquare
             val dragPos = dragPosition
             if (dragSq != null && dragPos != null) {
@@ -692,3 +709,175 @@ fun DrawScope.drawChessPiece(
         PieceType.NONE -> Unit
     }
 }
+
+/**
+ * Draws a Chess.com-style circular classification badge with a crisp mark at the
+ * top-right corner of the destination piece's square.
+ */
+private fun DrawScope.drawMoveClassificationCircle(
+    square: Square,
+    classification: MoveClassification,
+    sqSize: Float,
+    isFlipped: Boolean,
+    measurer: TextMeasurer
+) {
+    if (square == Square.NONE) return
+    val sqCenter = squareToCenterOffset(square, sqSize, isFlipped)
+    val radius = (sqSize * 0.23f).coerceIn(8f, 26f)
+    val boardLimit = sqSize * 8f
+
+    val badgeCenter = Offset(
+        x = (sqCenter.x + sqSize * 0.34f).coerceIn(radius + 2f, boardLimit - radius - 2f),
+        y = (sqCenter.y - sqSize * 0.34f).coerceIn(radius + 2f, boardLimit - radius - 2f)
+    )
+
+    val badgeColor = classificationColor(classification)
+    val inkColor = when (classification) {
+        MoveClassification.INACCURACY,
+        MoveClassification.GOOD,
+        MoveClassification.EXCELLENT -> EvalBlack
+        else -> EvalWhite
+    }
+
+    // Soft drop shadow for separation over any piece/square
+    drawCircle(
+        color = Color.Black.copy(alpha = 0.45f),
+        radius = radius * 1.07f,
+        center = Offset(badgeCenter.x + 1.5f, badgeCenter.y + 2f)
+    )
+
+    // Main classification circle
+    drawCircle(
+        color = badgeColor,
+        radius = radius,
+        center = badgeCenter
+    )
+
+    // Crisp outer rim
+    drawCircle(
+        color = EvalWhite.copy(alpha = 0.92f),
+        radius = radius,
+        center = badgeCenter,
+        style = Stroke(width = (radius * 0.14f).coerceAtLeast(1.5f))
+    )
+
+    // Crisp centered symbol/vector mark
+    val iconStroke = Stroke(
+        width = (radius * 0.21f).coerceAtLeast(1.6f),
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+
+    when (classification) {
+        MoveClassification.BEST -> {
+            // Crisp 5-point star inside the circle
+            val outerR = radius * 0.58f
+            val innerR = radius * 0.26f
+            val starPath = Path().apply {
+                for (i in 0 until 10) {
+                    val r = if (i % 2 == 0) outerR else innerR
+                    val angle = (-PI / 2.0) + i * (PI / 5.0)
+                    val px = badgeCenter.x + (r * cos(angle)).toFloat()
+                    val py = badgeCenter.y + (r * sin(angle)).toFloat()
+                    if (i == 0) moveTo(px, py) else lineTo(px, py)
+                }
+                close()
+            }
+            drawPath(path = starPath, color = inkColor)
+        }
+
+        MoveClassification.EXCELLENT -> {
+            // Crisp checkmark
+            val checkPath = Path().apply {
+                moveTo(badgeCenter.x - radius * 0.40f, badgeCenter.y + radius * 0.04f)
+                lineTo(badgeCenter.x - radius * 0.10f, badgeCenter.y + radius * 0.34f)
+                lineTo(badgeCenter.x + radius * 0.44f, badgeCenter.y - radius * 0.28f)
+            }
+            drawPath(path = checkPath, color = inkColor, style = iconStroke)
+        }
+
+        MoveClassification.GOOD -> {
+            // Crisp inner ring matching Good's symbol
+            drawCircle(
+                color = inkColor,
+                radius = radius * 0.36f,
+                center = badgeCenter,
+                style = iconStroke
+            )
+        }
+
+        MoveClassification.BOOK -> {
+            // Crisp open-book vector mark
+            val bookW = radius * 0.46f
+            val bookH = radius * 0.34f
+            val bookStroke = Stroke(
+                width = (radius * 0.15f).coerceAtLeast(1.3f),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+            val bookPath = Path().apply {
+                // Left page
+                moveTo(badgeCenter.x, badgeCenter.y - bookH * 0.55f)
+                lineTo(badgeCenter.x - bookW, badgeCenter.y - bookH * 0.85f)
+                lineTo(badgeCenter.x - bookW, badgeCenter.y + bookH * 0.65f)
+                lineTo(badgeCenter.x, badgeCenter.y + bookH * 0.90f)
+                // Right page
+                lineTo(badgeCenter.x + bookW, badgeCenter.y + bookH * 0.65f)
+                lineTo(badgeCenter.x + bookW, badgeCenter.y - bookH * 0.85f)
+                close()
+            }
+            drawPath(path = bookPath, color = inkColor, style = bookStroke)
+            drawLine(
+                color = inkColor,
+                start = Offset(badgeCenter.x, badgeCenter.y - bookH * 0.55f),
+                end = Offset(badgeCenter.x, badgeCenter.y + bookH * 0.90f),
+                strokeWidth = bookStroke.width,
+                cap = StrokeCap.Round
+            )
+        }
+
+        MoveClassification.MISSED_WIN -> {
+            // Crisp diagonal cross inside the circle
+            val arm = radius * 0.36f
+            drawLine(
+                color = inkColor,
+                start = Offset(badgeCenter.x - arm, badgeCenter.y - arm),
+                end = Offset(badgeCenter.x + arm, badgeCenter.y + arm),
+                strokeWidth = iconStroke.width,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = inkColor,
+                start = Offset(badgeCenter.x + arm, badgeCenter.y - arm),
+                end = Offset(badgeCenter.x - arm, badgeCenter.y + arm),
+                strokeWidth = iconStroke.width,
+                cap = StrokeCap.Round
+            )
+        }
+
+        MoveClassification.BRILLIANT,
+        MoveClassification.GREAT,
+        MoveClassification.INACCURACY,
+        MoveClassification.MISTAKE,
+        MoveClassification.BLUNDER -> {
+            val mark = classification.symbol
+            val fontSize = (if (mark.length > 1) radius * 0.94f else radius * 1.18f).toSp()
+            val layout = measurer.measure(
+                text = AnnotatedString(mark),
+                style = TextStyle(
+                    color = inkColor,
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            )
+            drawText(
+                textLayoutResult = layout,
+                topLeft = Offset(
+                    x = badgeCenter.x - layout.size.width / 2f,
+                    y = badgeCenter.y - layout.size.height / 2f
+                )
+            )
+        }
+    }
+}
+
